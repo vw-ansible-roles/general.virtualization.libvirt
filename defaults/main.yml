@@ -1,2 +1,81 @@
 ---
 # defaults file
+libvirt_root_dir: "/srv/libvirt"
+libvirt_host_apt_repo_url: "https://deb.debian.org/debian/"
+
+libvirt_spice_tls: true
+libvirt_spice_cacert_src: "pki/fake-ca-cert.pem" # replace with real source CA-cert
+libvirt_spice_servercert_src: "pki/spice-fake-server-cert.pem" # replace with real source server-cert
+libvirt_spice_serverkey_src: "pki/spice-fake-server-key.pem" # replace with real source server-key
+
+libvirt_users:
+  - username: "john"
+    homedir: "/home/john"
+    cacert_src: "pki/fake-ca-cert.pem"
+    servercert_src: "pki/users/fake-john-servercert.pem"
+    serverkey_src: "pki/users/fake-john-serverkey.pem"
+  - username: "marc"
+    homedir: "/home/marc"
+    cacert_src: "pki/users/fake-marc-cacert.pem"
+    servercert_src: "pki/users/fake-servercert.pem"
+    serverkey_src: "pki/users/fake-serverkey.pem"    
+
+# vms mac address can be set manually later in xml config files
+# vms xml config files are stored in $HOME/.config/libvirt/qemu/ or /etc/libvirt/qemu/
+# get running vms infos  : "virsh net-dhcp-leases lan-1"
+libvirt_lan_config:
+  - lan_name: "prod-lan"
+    bridge_name: "virbr1"
+    mode: "route"
+    ip: "10.42.1.1"
+    netmask: "255.255.255.0"
+    dhcp_start: "10.42.1.100"
+    dhcp_end: "10.42.1.199"
+    vms:
+      - name: "prod-vm-1"
+        mac: "52:54:00:e6:3f:d2"
+        ip: "10.42.1.51"
+      - name: "prod-vm-2"
+        mac: "52:54:00:f3:2e:c8"
+        ip: "10.42.1.52"
+  - lan_name: "test-lan"
+    bridge_name: "virbr2"
+    mode: "route"
+    ip: "10.48.1.1"
+    netmask: "255.255.255.0"
+    dhcp_start: "10.48.1.100"
+    dhcp_end: "10.48.1.199"
+    vms: []
+  - lan_name: "dev-lan"
+    bridge_name: "virbr3"
+    mode: "route"
+    ip: "172.22.10.1"
+    netmask: "255.255.255.0"
+    dhcp_start: "172.22.10.1"
+    dhcp_end: "172.22.10.100"
+    vms:
+      - name: "dev-vm-1"
+        mac: "52:54:00:c5:ab:e4"
+        ip: "172.22.10.51"
+      - name: "dev-vm-2"
+        mac: "52:54:00:c3:ag:0d"
+        ip: "172.22.10.52"
+      - name: "dev-vm-3"
+        mac: "52:54:00:2f:3s:51"
+        ip: "172.22.10.53"
+      - name: "dev-vm-4"
+        mac: "52:54:00:5r:c6:e5"
+        ip: "172.22.10.54"
+
+libvirt_install_swtpm: true # must be installed if you intend to use virtual TPM with QEMU/libvirt
+
+# leave blank ("qemu_subsystems: []") if you don't want to use usb devices on VMs
+# else, you must set each device so it could be recognized when plugged in
+# run 'lsusb' to get "bus number", "device number", and idVendor/idProduct
+# run 'udevadm info -q property -n /dev/bus/usb/<bus number>/<device number>)' OR run 'udevadm monitor --environment --udev' then disconnect device to get devProduct values
+# devProduct last value must be replaced with wildcard ("*"), e.g 'PRODUCT=3fe/453/100' => '3fe/453/*'
+libvirt_uninstall_cups: true # when using USB subsystems, must be set to true to avoid conflicts with Cups that changes group on files in /dev/bus for printers
+qemu_subsystems:
+  - {name: 'usb', devType: 'usb_device', idVendor: '02r0', idProduct: '2g03', devProduct: '2r0/2g03/*', vmName: 'prod-vm-2', xmlFile: '/home/john/scanjet.xml', user: 'john', group: '{{ libvirt_group }}', mode: '0660'}
+  - {name: 'usb', devType: 'usb_device', idVendor: '03fe', idProduct: '0453', devProduct: '3fe/453/*', vmName: 'dev-vm-3', xmlFile: '/home/marc/some_usb_device.xml', user: 'marc', group: '{{ libvirt_group }}', mode: '0660'}
+qemu_subsystems_rules_file: "99-usb-qemu.rules"

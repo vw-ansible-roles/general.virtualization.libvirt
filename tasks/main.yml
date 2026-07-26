@@ -3,3 +3,12 @@
 - name: Test Message
   ansible.builtin.debug:
     msg: "Hello World"
+
+- name: Libvirt base configuration
+  import_tasks: libvirt-base.yml
+  
+- name: Libvirt users configuration
+  import_tasks: libvirt-users.yml
+  
+- name: Libvirt subsystems configuration
+  import_tasks: libvirt-sub.yml

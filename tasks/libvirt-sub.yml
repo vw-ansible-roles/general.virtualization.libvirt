@@ -1,0 +1,107 @@
+# Avoid conflicts with Cups that changes group on files in /dev/bus for printers
+- name: Remove CUPS package
+  apt:
+    name: cups
+    state: absent
+    purge: yes  # deletes configuration files too
+  when: libvirt_uninstall_cups is true
+
+- name: Clean dependencies
+  apt:
+    autoclean: yes
+    autoremove: yes
+  when: libvirt_uninstall_cups is true
+
+- name: Create QEMU subsystems attach script
+  ansible.builtin.copy:
+    dest: "{{ qemu_subsystems_attach_script }}"
+    owner: root
+    group: root
+    mode: "0755"
+    content: |
+      #!/bin/bash
+      
+      user="$1"
+      vm="$2"
+      xml="$3"
+      
+      vmuid=$(id -u "$user")
+      
+      # Extract vendor/product from XML
+      vendor=$(grep -oP 'vendor id="\K0x[0-9a-fA-F]+' "$xml")
+      product=$(grep -oP 'product id="\K0x[0-9a-fA-F]+' "$xml")
+      
+      sudo -u "$user" env \
+      XDG_RUNTIME_DIR="/run/user/$vmuid" \
+      DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$vmuid/bus" \
+      LIBVIRT_DEFAULT_URI="qemu:///session" \
+      bash -c '
+        vm="$1"
+        xml="$2"
+        vendor="$3"
+        product="$4"
+        
+        # Remove ALL matching USB devices
+        while true; do
+          if virsh dumpxml "$vm" | grep -A3 "$vendor" | grep -q "$product"; then
+            virsh detach-device "$vm" "$xml" --live 2>/dev/null || break
+          else
+            break
+          fi
+        done
+        
+        # Attach clean
+        virsh attach-device "$vm" "$xml"
+      ' bash "$vm" "$xml" "$vendor" "$product"
+
+- name: Create QEMU subsystems detach script
+  ansible.builtin.copy:
+    dest: "{{ qemu_subsystems_detach_script }}"
+    owner: root
+    group: root
+    mode: "0755"
+    content: |
+      #!/bin/bash
+      
+      user="$1"
+      vm="$2"
+      xml="$3"
+      
+      vmuid=$(id -u "$user")
+      
+      sudo -u "$user" env \
+      XDG_RUNTIME_DIR="/run/user/$vmuid" \
+      DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$vmuid/bus" \
+      LIBVIRT_DEFAULT_URI="qemu:///session" \
+      virsh detach-device "$vm" "$xml" --live 2>/dev/null || true
+
+- name: Create USB hostdev XML files
+  ansible.builtin.copy:
+    dest: "{{ item.xmlFile }}"
+    owner: "{{ item.user }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+    content: |
+      <hostdev mode="subsystem" type="{{ item.name }}" managed="yes">
+        <source>
+          <vendor id="0x{{ item.idVendor }}"/>
+          <product id="0x{{ item.idProduct }}"/>
+        </source>
+      </hostdev>
+  loop: "{{ qemu_subsystems }}"
+
+- name: Créer le fichier de règles udev pour les USB QEMU
+  copy:
+    content: |
+      {% for subsystem in qemu_subsystems %}
+      SUBSYSTEM=="{{ subsystem.name }}", ATTR{idVendor}=="{{ subsystem.idVendor }}", ATTR{idProduct}=="{{ subsystem.idProduct }}", GROUP="{{ subsystem.group }}", MODE="{{ subsystem.mode }}"
+      ACTION=="add", SUBSYSTEM=="{{ subsystem.name }}", ATTR{idVendor}=="{{ subsystem.idVendor }}", ATTR{idProduct}=="{{ subsystem.idProduct }}", RUN+="{{ qemu_subsystems_attach_script }} {{ subsystem.user }} {{ subsystem.vmName }} {{ subsystem.xmlFile }}"
+      ACTION=="remove", SUBSYSTEM=="{{ subsystem.name }}", ENV{DEVTYPE}=="{{ subsystem.devType }}", ENV{PRODUCT}=="{{ subsystem.devProduct }}", RUN+="{{ qemu_subsystems_detach_script }} {{ subsystem.user }} {{ subsystem.vmName }} {{ subsystem.xmlFile }}"
+      {% endfor %}
+    dest: "/etc/udev/rules.d/{{ qemu_subsystems_rules_file }}"
+    owner: root
+    group: root
+    mode: '0644'
+    
+- name: udevadm Reload
+  ansible.builtin.shell: "udevadm control --reload && udevadm trigger"

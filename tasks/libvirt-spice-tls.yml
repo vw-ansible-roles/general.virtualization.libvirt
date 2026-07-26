@@ -1,0 +1,52 @@
+- name: Create directory for SPICE TLS files
+  ansible.builtin.file:
+    path: "{{ libvirt_spice_certs_destdir }}"
+    state: directory
+    mode: '0750'
+    owner: "{{ libvirt_qemu_user }}"
+    group: "{{ libvirt_group }}"
+
+- name: Copy SPICE CA cert
+  ansible.builtin.copy:
+    src: "{{ libvirt_spice_cacert_src }}"
+    dest: "{{ libvirt_spice_certs_destdir }}/{{ libvirt_spice_cacert_filename }}"
+    mode: '0600'
+    owner: "{{ libvirt_qemu_user }}"
+    group: root
+
+- name: Copy SPICE server cert
+  ansible.builtin.copy:
+    src: "{{ libvirt_spice_servercert_src }}"
+    dest: "{{ libvirt_spice_certs_destdir }}/{{ libvirt_spice_servercert_filename }}"
+    mode: '0600'
+    owner: "{{ libvirt_qemu_user }}"
+    group: root
+    
+- name: Copy SPICE server key
+  ansible.builtin.copy:
+    src: "{{ libvirt_spice_serverkey_src }}"
+    dest: "{{ libvirt_spice_certs_destdir }}/{{ libvirt_spice_serverkey_filename }}"
+    mode: '0600'
+    owner: "{{ libvirt_qemu_user }}"
+    group: root
+
+- name: Ensure correct permissions on server cert
+  ansible.builtin.file:
+    path: "{{ libvirt_spice_certs_destdir }}/server-cert.pem"
+    mode: '0640'
+    owner: "{{ libvirt_qemu_user }}"
+    group: "{{ libvirt_group }}"
+
+- name: Ensure spice_tls is enabled in qemu.conf
+  ansible.builtin.lineinfile:
+    path: /etc/libvirt/qemu.conf
+    regexp: '^#?\s*spice_tls\s*='
+    line: 'spice_tls = 1'
+    state: present
+
+- name: Ensure spice_tls_x509_cert_dir is set in qemu.conf
+  ansible.builtin.lineinfile:
+    path: /etc/libvirt/qemu.conf
+    regexp: '^#?\s*spice_tls_x509_cert_dir\s*='
+    line: 'spice_tls_x509_cert_dir = "{{ libvirt_spice_certs_destdir }}"'
+    state: present

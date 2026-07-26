@@ -1,2 +1,18 @@
 ---
 # vars file
+libvirt_qemu_user: "libvirt-qemu"
+libvirt_group: "libvirt"
+kvm_group: "kvm"
+libvirt_spice_certs_destdir: "/etc/pki/libvirt-spice"
+libvirt_spice_cacert_filename: "ca-cert.pem"
+libvirt_spice_servercert_filename: "server-cert.pem"
+libvirt_spice_serverkey_filename: "server-key.pem"
+libvirt_images_dir: "{{ libvirt_root_dir }}/images"
+libvirt_shared_dir: "{{ libvirt_root_dir }}/shared"
+qemu_subsystems_attach_script: "/usr/local/bin/qemu-attach-subsystem.sh"
+qemu_subsystems_detach_script: "/usr/local/bin/qemu-detach-subsystem.sh"
+libvirt_required_packages:
+  - virt-manager
+  - xserver-xorg-video-intel
+  - mesa-utils
+  - mesa-vulkan-drivers
