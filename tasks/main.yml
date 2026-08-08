@@ -1,9 +1,5 @@
 ---
 # tasks file
-- name: Test Message
-  ansible.builtin.debug:
-    msg: "Hello World"
-
 - name: Libvirt base configuration
   import_tasks: libvirt-base.yml
   
